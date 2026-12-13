@@ -13,7 +13,10 @@ EOF
 }
 
 buildWasi() {
-	# test -d "$here"/sysroot || "$here"/buildLibc.sh
+	test -d "$here"/sysroot || {
+		printf "please run \x1b[3m$here/buildLibc.sh\x1b[0m!\n"
+		exit 1
+	}
 	bPath="$dir"/bindings
 	wit-bindgen c "$here"/wit --out-dir "$bPath"
 	inP="$(mktemp -u)"
@@ -28,7 +31,7 @@ buildWasi() {
 		shift
 	done
 	find "$bPath" "(" -iname "*.c" -o -iname "*.o" ")" | head -c -1 >&3
-	printf "%b" "\n-o\n$here/$name.wasm" >&3
+	printf "%b" "\n-o\n$dir/$name.wasm" >&3
 	exec 3>&-
 	e=0
 	wait "$pid" || e=$?
@@ -39,13 +42,17 @@ buildWasi() {
 }
 
 buildJar() {
+	test -f "$dir/$name".wasm || {
+		printf "please run \x1b[3m$here/build.sh wasi \"%q\" ...\x1b[0m!\n" "$dir"
+		exit 1
+	}
 	inP="$(mktemp -u)"
 	mkfifo "$inP"
 	o="$(mktemp -u)"
 	"$here"/jbang "$here"/argHelper.java < "$inP" > "$o" 2>&1 &
 	pid=$!
 	exec 3>"$inP"
-	printf "%b" "$here/jbang\nexport\nfatjar\n-O\n$here/$name.jar\n--force\n--fresh\n" >&3
+	printf "%b" "$here/jbang\nexport\nfatjar\n-O\n$dir/$name.jar\n--force\n--fresh\n" >&3
 	while [ $# -gt 0 ]; do
 		printf "%s\n%s\n" "-C" "$1" >&3
 		shift
@@ -57,16 +64,16 @@ buildJar() {
 	cat "$o"
 	rm -f "$inP" "$o"
 	test $e -eq 0 || exit $e
-	"$here"/jbang "$here"/relocatorTool.java "$here/$name.jar" "$(printf "$name" | tr " " "_")"
+	"$here"/jbang "$here"/relocatorTool.java "$dir/$name.jar" "$(printf "$name" | tr " " "_")"
 	mTmp=$(mktemp)
 	cat <<'EOF' > "$mTmp"
 Can-Retransform-Classes: true
 Can-Redefine-Classes: true
 Premain-Class: com.gradmna.M10WASM.Wrap
 EOF
-	jar ufm "$here/$name.jar" "$mTmp"
-	cp "$here/$name".wasm runThis.wasm
-	jar uf "$here/$name.jar" runThis.wasm
+	jar ufm "$dir/$name.jar" "$mTmp"
+	mv "$dir/$name".wasm runThis.wasm
+	jar uf "$dir/$name.jar" runThis.wasm
 	rm -f "$mTmp" runThis.wasm
 }
 
