@@ -26,3 +26,17 @@ replay_pid*
 # for my jbang shit
 .jbang
 .jbang/*
+
+# wasi-libc stuff
+build/*
+build
+sysroot
+sysroot/*
+
+# my stuff
+bindings
+bindings/*
+*/bindings
+*/bindings/*
+
+*.wasm

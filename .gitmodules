@@ -1,0 +1,4 @@
+[submodule "libc"]
+	shallow = true
+	path = libc
+	url = https://github.com/WebAssembly/wasi-libc

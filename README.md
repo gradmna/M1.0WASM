@@ -13,14 +13,22 @@ from [`build.sh`](build.sh):
 
 ```
 dip@shit $ ./build.sh
-usage: ./build.sh <mod name> ...[jbang export options]
+invalid usage
+
+usage:
+./build.sh <where> wasi <files...>
+./build.sh <where> agent <jbang export options>
 dip@shit $ 
 ```
 
-recommended usage:
+recommended usage: (needs clang ≥22)
 
 ```
-./build.sh YourModName -bootclasspath /home/dip/jdk1.5.0_22/jre/lib/rt.jar
+cargo install wasm-component-ld wit-bindgen-cli
+./buildLibc.sh
+# the command that ./buildLibc.sh told you to run…
+./build.sh YourModName wasi # …
+./build.sh YourModName agent -bootclasspath /home/dip/jdk1.5.0_22/jre/lib/rt.jar
 ```
 
 > [!IMPORTANT]

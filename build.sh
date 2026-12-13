@@ -1,36 +1,87 @@
 #!/bin/sh
 set -eu
-if [ $# -lt 1 ]; then
-	echo "usage: $0 <mod name> ...[jbang export options]" 1>&2
+
+usage() {
+	cat <<EOF 1>&2
+invalid usage
+
+usage:
+$0 <where> wasi <files...>
+$0 <where> agent <jbang export options>
+EOF
 	exit 1
-fi
-a="$(printf "$1" | tr " " "_")"
-shift
-here="$(dirname "$(realpath "$0")")"
-inP=$(mktemp -u)
-mkfifo "$inP"
-o=$(mktemp -u)
-"$here"/jbang "$here"/argHelper.java < "$inP" > "$o" 2>&1 &
-pid=$!
-exec 3>"$inP"
-printf "%b" "$here/jbang\nexport\nfatjar\n-O\n$here/$a.jar\n--force\n--fresh\n" >&3
-while [ $# -gt 0 ]; do
-	printf "%s\n%s\n" "-C" "$1" >&3
-	shift
-done
-printf "%b" "$here/src/com/gradmna/M10WASM/Wrap.java" >&3
-exec 3>&-
-e=0
-wait "$pid" || e=$?
-cat "$o"
-rm -f "$inP" "$o"
-test $e -eq 0 || exit $e
-"$here"/jbang "$here"/relocatorTool.java "$here"/$a.jar $a
-mTmp=$(mktemp)
-cat <<'EOF' > "$mTmp"
+}
+
+buildWasi() {
+	# test -d "$here"/sysroot || "$here"/buildLibc.sh
+	bPath="$dir"/bindings
+	wit-bindgen c "$here"/wit --out-dir "$bPath"
+	inP="$(mktemp -u)"
+	mkfifo "$inP"
+	o="$(mktemp -u)"
+	"$here"/jbang "$here"/argHelper.java < "$inP" > "$o" 2>&1 &
+	pid=$!
+	exec 3>"$inP"
+	printf "%b" "$(which clang-22)\n--target=wasm32-wasip2\n-mexec-model=reactor\n-mcpu=mvp\n-Wl,--export-table\n--sysroot=$here/sysroot\n-I$bPath\n" >&3
+	while [ $# -gt 0 ]; do
+		printf "%s\n" "$1" >&3
+		shift
+	done
+	find "$bPath" "(" -iname "*.c" -o -iname "*.o" ")" | head -c -1 >&3
+	printf "%b" "\n-o\n$here/$name.wasm" >&3
+	exec 3>&-
+	e=0
+	wait "$pid" || e=$?
+	cat "$o"
+	rm -f "$inP" "$o"
+	# rm -rf "$bPath"
+	test $e -eq 0 || exit $e
+}
+
+buildJar() {
+	inP="$(mktemp -u)"
+	mkfifo "$inP"
+	o="$(mktemp -u)"
+	"$here"/jbang "$here"/argHelper.java < "$inP" > "$o" 2>&1 &
+	pid=$!
+	exec 3>"$inP"
+	printf "%b" "$here/jbang\nexport\nfatjar\n-O\n$here/$name.jar\n--force\n--fresh\n" >&3
+	while [ $# -gt 0 ]; do
+		printf "%s\n%s\n" "-C" "$1" >&3
+		shift
+	done
+	printf "%b" "$here/src/com/gradmna/M10WASM/Wrap.java" >&3
+	exec 3>&-
+	e=0
+	wait "$pid" || e=$?
+	cat "$o"
+	rm -f "$inP" "$o"
+	test $e -eq 0 || exit $e
+	"$here"/jbang "$here"/relocatorTool.java "$here/$name.jar" "$(printf "$name" | tr " " "_")"
+	mTmp=$(mktemp)
+	cat <<'EOF' > "$mTmp"
 Can-Retransform-Classes: true
 Can-Redefine-Classes: true
 Premain-Class: com.gradmna.M10WASM.Wrap
 EOF
-jar ufm "$here/$a.jar" "$mTmp"
-rm -f "$mTmp"
+	jar ufm "$here/$name.jar" "$mTmp"
+	cp "$here/$name".wasm runThis.wasm
+	jar uf "$here/$name.jar" runThis.wasm
+	rm -f "$mTmp" runThis.wasm
+}
+
+test $# -ge 2 || usage
+test "$2" = wasi || test "$2" = agent || usage
+dir="$1"
+name="$(basename "$(realpath "$1")")"
+shift
+here="$(dirname "$(realpath "$0")")"
+pwd="$(pwd)"
+
+cmd="$1"
+shift
+if [ "$cmd" = "wasi" ]; then
+	buildWasi "$@"
+	exit 0
+fi
+buildJar "$@"

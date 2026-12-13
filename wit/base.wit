@@ -1,0 +1,31 @@
+package gradmna:m10wasm;
+
+world base {
+	import wasi:logging/logging@0.1.0-draft;
+
+	type block = u8;
+	type meta = u8;
+
+	record pretty-block {
+		%type: block,
+		meta: meta
+	}
+
+	record v3 {
+		x: s32,
+		y: s32,
+		z: s32
+	}
+
+	record positional-block {
+		meta: pretty-block,
+		/// interpret as signed
+		xyz: v3
+	}
+
+	import get-blk-at: func(xyz: v3) -> result<positional-block>;
+	import place-blk: func(blk: positional-block) -> bool;
+	import break-blk: func(xyz: v3);
+
+	export main: func();
+}

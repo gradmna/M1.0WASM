@@ -14,7 +14,7 @@ public class argHelper {
 		ByteArrayOutputStream latest = null;
 		int raw;
 		int EOF = -1; // yes please
-		boolean ending  = false;
+		boolean ending = false;
 		while (!(ending)) {
 			raw = inpIO.read();
 			ending = (raw==EOF);
