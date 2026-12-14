@@ -16,7 +16,7 @@ dip@shit $ ./build.sh
 invalid usage
 
 usage:
-./build.sh <where> wasi <files...>
+./build.sh <where> wasi <flags...>
 ./build.sh <where> agent <jbang export options>
 dip@shit $ 
 ```

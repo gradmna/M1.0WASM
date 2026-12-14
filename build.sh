@@ -6,7 +6,7 @@ usage() {
 invalid usage
 
 usage:
-$0 <where> wasi <files...>
+$0 <where> wasi <flags...>
 $0 <where> agent <jbang export options>
 EOF
 	exit 1
@@ -17,27 +17,30 @@ buildWasi() {
 		printf "please run \x1b[3m$here/buildLibc.sh\x1b[0m!\n"
 		exit 1
 	}
-	bPath="$dir"/bindings
-	wit-bindgen c "$here"/wit --out-dir "$bPath"
+	bPath=bindings
+	rm -rf "$dir"/$bPath
+	wit-bindgen c "$here"/wit --out-dir "$dir"/$bPath
 	inP="$(mktemp -u)"
 	mkfifo "$inP"
 	o="$(mktemp -u)"
+	cd "$dir"
 	"$here"/jbang "$here"/argHelper.java < "$inP" > "$o" 2>&1 &
 	pid=$!
 	exec 3>"$inP"
-	printf "%b" "$(which clang-22)\n--target=wasm32-wasip2\n-mexec-model=reactor\n-mcpu=mvp\n-Wl,--export-table\n--sysroot=$here/sysroot\n-I$bPath\n" >&3
+	printf "%b" "$(which clang-22)\n--target=wasm32-wasip2\n-mexec-model=reactor\n-mcpu=mvp\n-Wl,--export-table\n--sysroot=$here/sysroot\n-I$dir/$bPath\n" >&3
 	while [ $# -gt 0 ]; do
 		printf "%s\n" "$1" >&3
 		shift
 	done
 	find "$bPath" "(" -iname "*.c" -o -iname "*.o" ")" | head -c -1 >&3
-	printf "%b" "\n-o\n$dir/$name.wasm" >&3
+	printf "%b" "\n-o\n$name.wasm" >&3
 	exec 3>&-
+	cd "$pwd"
 	e=0
 	wait "$pid" || e=$?
 	cat "$o"
 	rm -f "$inP" "$o"
-	# rm -rf "$bPath"
+	# rm -rf "$dir/$bPath"
 	test $e -eq 0 || exit $e
 }
 

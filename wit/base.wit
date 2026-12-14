@@ -1,14 +1,13 @@
 package gradmna:m10wasm;
 
-world base {
+world m10wasm {
 	import wasi:logging/logging@0.1.0-draft;
 
 	type block = u8;
-	type meta = u8;
 
 	record pretty-block {
 		%type: block,
-		meta: meta
+		meta: u8
 	}
 
 	record v3 {
@@ -22,10 +21,16 @@ world base {
 		/// interpret as signed
 		xyz: v3
 	}
+	
+	enum hook-type {
+		tick,
+		player-move
+	}
 
 	import get-blk-at: func(xyz: v3) -> result<positional-block>;
 	import place-blk: func(blk: positional-block) -> bool;
 	import break-blk: func(xyz: v3);
+	import reg-hook: func(%type: hook-type, fn: u32);
 
 	export main: func();
 }
