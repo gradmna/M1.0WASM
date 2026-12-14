@@ -292,12 +292,15 @@ public class WASMEngine {
 					}
 					break;
 				case 4:
+					long tbls = this.readLEB128(sIO);
+					if (tbls==0) break;
+					if ((tbls+((tbl!=null)?1:0))>1) throw new WASMParseException("too much tables");
 					if (sIO.read()!=0x70) throw new WASMParseException("bad table type (or got end of section)");
-					if (tbl!=null) throw new WASMParseException("more than 1 funcref table");
 					tbl = this.readMinMax(sIO);
 					break;
 				case 5:
 					long memories = this.readLEB128(sIO);
+					if (memories==0) break;
 					if ((memories+((myMem!=null)?1:0))>1) throw new WASMParseException("too much memory");
 					myMem = this.readMinMax(sIO).scale(65536);
 					break;
