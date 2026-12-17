@@ -67,17 +67,19 @@ buildJar() {
 	cat "$o"
 	rm -f "$inP" "$o"
 	test $e -eq 0 || exit $e
-	"$here"/jbang "$here"/relocatorTool.java "$dir/$name.jar" "$(printf "$name" | tr " " "_")"
-	mTmp=$(mktemp)
-	cat <<'EOF' > "$mTmp"
+	cTmp=$(mktemp -u)
+	mTmp=$(mktemp -u)
+	"$here"/jbang "$here"/relocatorTool.java "$dir/$name.jar" "$(printf "$name" | tr " " "_")" 1>"$cTmp"
+	myCls=$(cat "$cTmp")
+	cat <<EOF > "$mTmp"
 Can-Retransform-Classes: true
 Can-Redefine-Classes: true
-Premain-Class: com.gradmna.M10WASM.Wrap
+Premain-Class: $myCls.Wrap
 EOF
 	jar ufm "$dir/$name.jar" "$mTmp"
 	mv "$dir/$name".wasm runThis.wasm
 	jar uf "$dir/$name.jar" runThis.wasm
-	rm -f "$mTmp" runThis.wasm
+	rm -f "$mTmp" "$cTmp" runThis.wasm
 }
 
 test $# -ge 2 || usage
